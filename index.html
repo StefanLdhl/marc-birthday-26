@@ -588,14 +588,14 @@ const APPS = [
   { n: "Kamera",        e: "📷", g: "linear-gradient(160deg,#9aa0a6,#3c4043)", k: "camera" },
   { n: "Wetter",        e: "⛅", g: "linear-gradient(160deg,#4fc3ff,#1565c0)", k: "weather" },
   { n: "Uhr",           e: "⏰", g: "linear-gradient(160deg,#2b2b2b,#000)", k: "clock" },
-  { n: "Notizen",       e: "📝", g: "linear-gradient(160deg,#ffe066,#ffb300)", k: "empty", t: "Notizen", gl: "📝", et: "Keine Notizen" },
+  { n: "Notizen",       e: "📝", g: "linear-gradient(160deg,#ffe066,#ffb300)", k: "list", t: "Notizen", items: [{ i: "📝", c: "#ffb300", h: "Falsche App", s: "Heute" }] },
   { n: "Musik",         e: "🎵", g: "linear-gradient(160deg,#ff5f6d,#c2185b)", k: "empty", t: "Musik", gl: "🎵", et: "Nicht in Wiedergabe" },
   { n: "Karten",        e: "🗺️", g: "linear-gradient(160deg,#7ee8a2,#2e7d32)", k: "maps" },
   { n: "Rechner",       e: "🧮", g: "linear-gradient(160deg,#ff9f0a,#e65100)", k: "calc" },
   { n: "Wallet",        wallet: true },
   { n: "Kalender",      e: "📅", g: "linear-gradient(160deg,#fff,#f1f1f1)", k: "calendar" },
   { n: "Einstellungen", e: "⚙️", g: "linear-gradient(160deg,#a7a9ad,#5f6368)", k: "settings" },
-  { n: "Podcasts",      e: "🎙️", g: "linear-gradient(160deg,#c77dff,#6a00f4)", k: "empty", t: "Podcasts", gl: "🎙️", et: "Keine Folgen", es: "Abonnierte Sendungen erscheinen hier." }
+  { n: "Podcasts",      e: "🎙️", g: "linear-gradient(160deg,#c77dff,#6a00f4)", k: "list", t: "Podcasts", items: [{ i: "🎙️", c: "#6a00f4", h: "Wie ich die richtige App zum Öffnen finde", s: "Neue Folge · 28 Min." }] }
 ];
 const DOCK = [
   { n: "Telefon",     e: "📞", g: "linear-gradient(160deg,#5be37b,#1fae4b)", k: "empty", t: "Favoriten", gl: "📞", et: "Keine Favoriten" },
@@ -636,6 +636,10 @@ let lastIcon = null, clockTimer = null;
 const SCREENS = {
   empty: a => `<div class="scr"><div class="nav">${a.t}</div>${a.search ? `<div class="search">🔍 ${a.search}</div>` : ""}
     <div class="empty"><div class="gl">${a.gl}</div><div class="et">${a.et}</div>${a.es ? `<div class="es">${a.es}</div>` : ""}</div></div>`,
+
+  list: a => `<div class="scr"><div class="nav">${a.t}</div><div class="search">🔍 Suchen</div>
+    <div class="grp">${a.items.map(x => `<div><em style="background:${x.c}">${x.i}</em><p style="flex:1;min-width:0">
+      <b style="display:block;font-weight:600">${x.h}</b><small style="font-size:14px;color:rgba(235,235,245,.6)">${x.s}</small></p></div>`).join("")}</div></div>`,
 
   photos: () => {
     const crops = [   // size, x%, y%, filter
@@ -699,7 +703,7 @@ const SCREENS = {
       <div><em style="background:#5e5ce6">⏳</em>Bildschirmzeit<span></span></div></div></div>`
 };
 const LIGHT = { maps: 1 };
-const TAP_TO_CLOSE = { empty: 1, clock: 1, weather: 1, calendar: 1, settings: 1, maps: 1 };
+const TAP_TO_CLOSE = { empty: 1, list: 1, clock: 1, weather: 1, calendar: 1, settings: 1, maps: 1 };
 
 function originFrom(win, icon) {
   const r = icon.getBoundingClientRect();
@@ -721,9 +725,12 @@ function openApp(a, icon) {
   win.classList.add("open");
   home.classList.add("behind");
   vib(10);
+  if (!a.wallet) history.pushState({ app: 1 }, "");
   if (a.wallet) setTimeout(() => { layout(); home.classList.add("gone"); }, 50);
 }
 function closeApp() {
+  if (!fake.classList.contains("open")) return;
+  if (history.state && history.state.app) history.back();
   clearInterval(clockTimer);
   originFrom(fake, lastIcon);
   fake.classList.remove("open");
@@ -750,6 +757,7 @@ function wireApp(k) {
   }
 }
 fake.addEventListener("click", () => { if (curApp && TAP_TO_CLOSE[curApp.k]) closeApp(); });
+addEventListener("popstate", () => closeApp());
 /* swipe up from the bottom edge closes, like on an iPhone */
 let sy = null;
 fake.addEventListener("touchstart", e => { const y = e.touches[0].clientY; sy = y > innerHeight - 140 ? y : null; }, { passive: true });
